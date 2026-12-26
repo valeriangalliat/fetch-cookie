@@ -194,15 +194,16 @@ function addCookiesToRequest (input: RequestInfo | URL, init: RequestInit, cooki
     return init
   }
 
-  const maybeRequest = input as Request
-  const maybeHeaders = init.headers as Headers
+  const source = init.headers ?? (input as Request).headers
 
-  if (maybeRequest.headers && typeof maybeRequest.headers.append === 'function') {
-    maybeRequest.headers.append('cookie', cookie)
-  } else if (maybeHeaders && typeof maybeHeaders.append === 'function') {
-    maybeHeaders.append('cookie', cookie)
-  } else if (Array.isArray(init.headers)) {
-    const headers = [...init.headers]
+  if (source && typeof (source as Headers).append === 'function') {
+    // Use the wrapped fetch implementation's Headers constructor.
+    const HeadersImpl = source.constructor as typeof Headers
+    const headers = new HeadersImpl(source)
+    headers.append('cookie', cookie)
+    init = { ...init, headers }
+  } else if (Array.isArray(source)) {
+    const headers = [...source]
     const cookieHeaderIndex = headers.findIndex(header => header[0].toLowerCase() === 'cookie')
 
     if (cookieHeaderIndex === -1) {

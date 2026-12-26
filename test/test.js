@@ -44,6 +44,17 @@ function suite (name, fetchImpl, Request) {
       assert.propertyVal(res, 'status', 200)
     })
 
+    it('should leave caller-owned headers untouched when adding cookies', async () => {
+      const fetch = fetchCookie(fetchImpl)
+      const req = new Request('http://localhost:9999/get')
+      await fetch.cookieJar.setCookie('foo=bar', req.url)
+
+      for (const res of [await fetch(req), await fetch(req.url, { headers: req.headers })]) {
+        assert.deepEqual((await res.json()).cookies, ['foo=bar'])
+      }
+      assert.isFalse(req.headers.has('cookie'))
+    })
+
     it('should not send empty cookie header', async () => {
       const req = new Request('http://localhost:9999/ok-if-empty')
       const res = await fetch(req)
