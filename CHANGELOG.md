@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [3.2.1] - 2026-12-26
 * Strip credential headers on cross-origin redirects.
 * Support reusing `Headers` across hosts without carrying over cookies from the jar.
 
@@ -135,7 +137,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 ## [0.1.0] - 2015-04-04
 * Initial release.
 
-[Unreleased]: https://github.com/valeriangalliat/fetch-cookie/compare/v3.2.0...HEAD
+[Unreleased]: https://github.com/valeriangalliat/fetch-cookie/compare/v3.2.1...HEAD
+[3.2.1]: https://github.com/valeriangalliat/fetch-cookie/compare/v3.2.0...v3.2.1
 [3.2.0]: https://github.com/valeriangalliat/fetch-cookie/compare/v3.1.0...v3.2.0
 [3.1.0]: https://github.com/valeriangalliat/fetch-cookie/compare/v3.0.1...v3.1.0
 [3.0.1]: https://github.com/valeriangalliat/fetch-cookie/compare/v3.0.0...v3.0.1
