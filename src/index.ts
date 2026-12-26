@@ -50,14 +50,6 @@ export interface FetchCookieImpl<T1 extends GenericRequestInfo, T2 extends Gener
   cookieJar: CookieJar
 }
 
-// Credit <https://github.com/node-fetch/node-fetch/blob/5e78af3ba7555fa1e466e804b2e51c5b687ac1a2/src/utils/is.js#L68>.
-function isDomainOrSubdomain (destination: string, original: string): boolean {
-  const orig = new URL(original).hostname
-  const dest = new URL(destination).hostname
-
-  return orig === dest || orig.endsWith(`.${dest}`)
-}
-
 // Credit <https://github.com/node-fetch/node-fetch/blob/5e78af3ba7555fa1e466e804b2e51c5b687ac1a2/src/utils/referrer.js#L60>.
 const referrerPolicy = new Set([
   '',
@@ -86,33 +78,25 @@ function parseReferrerPolicy (policyHeader: string): ReferrerPolicy {
   return policy
 }
 
-function doNothing (init: RequestInit, name: string): void {}
-
-function callDeleteMethod (init: RequestInit, name: string): void {
-  (init.headers as Headers).delete(name)
+function cloneHeaders (source: Headers): Headers {
+  // Use the wrapped fetch implementation's Headers constructor.
+  const HeadersImpl = source.constructor as typeof Headers
+  return new HeadersImpl(source)
 }
 
-function deleteFromObject (init: RequestInit, name: string): void {
-  const headers = init.headers as Record<string, string>
-
-  for (const key of Object.keys(headers)) {
-    if (key.toLowerCase() === name) {
-      // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
-      delete headers[key]
+function withoutHeaders (source: HeadersInit, names: string[]): HeadersInit {
+  if (typeof (source as Headers).append === 'function') {
+    const headers = cloneHeaders(source as Headers)
+    for (const name of names) {
+      headers.delete(name)
     }
-  }
-}
-
-function identifyDeleteHeader (init: RequestInit): typeof doNothing {
-  if (init.headers == null) {
-    return doNothing
+    return headers
   }
 
-  if (typeof (init.headers as Headers).delete === 'function') {
-    return callDeleteMethod
-  }
-
-  return deleteFromObject
+  const iterable = Symbol.iterator in source
+  const entries = iterable ? Array.from(source as Iterable<[string, string]>) : Object.entries(source)
+  const headers = entries.filter(([name]) => !names.includes(name.toLowerCase()))
+  return iterable ? headers : Object.fromEntries(headers)
 }
 
 // Credit <https://github.com/node-fetch/node-fetch/blob/5e78af3ba7555fa1e466e804b2e51c5b687ac1a2/src/utils/is-redirect.js>.
@@ -143,7 +127,7 @@ async function handleRedirect (fetchImpl: FetchImpl, init: FetchCookieInit<Reque
 
   // We can use `response.url` here since we force `redirect` to `manual`.
   const requestUrl = response.url
-  const redirectUrl = new URL(locationUrl, requestUrl).toString()
+  const redirectUrl = new URL(locationUrl, requestUrl)
 
   const redirectCount = init.redirectCount ?? 0
   const maxRedirect = init.maxRedirect ?? 20
@@ -157,13 +141,10 @@ async function handleRedirect (fetchImpl: FetchImpl, init: FetchCookieInit<Reque
     redirectCount: redirectCount + 1
   }
 
-  const deleteHeader = identifyDeleteHeader(init)
+  const remove = ['host']
 
-  // Do not forward sensitive headers to third-party domains.
-  if (!isDomainOrSubdomain(requestUrl, redirectUrl)) {
-    for (const name of ['authorization', 'www-authenticate', 'cookie', 'cookie2']) {
-      deleteHeader(init, name)
-    }
+  if (redirectUrl.origin !== new URL(requestUrl).origin) {
+    remove.push('authorization', 'proxy-authorization', 'www-authenticate', 'cookie', 'cookie2')
   }
 
   const maybeNodeStreamBody = init.body as unknown as Readable
@@ -176,17 +157,18 @@ async function handleRedirect (fetchImpl: FetchImpl, init: FetchCookieInit<Reque
   if (response.status === 303 || ((response.status === 301 || response.status === 302) && init.method === 'POST')) {
     init.method = 'GET'
     init.body = undefined
-    deleteHeader(init, 'content-length')
+    remove.push('content-length')
   }
 
   if (response.headers.has('referrer-policy')) {
     init.referrerPolicy = parseReferrerPolicy(response.headers.get('referrer-policy') as string)
   }
 
-  // Remove any explicit host header to avoid sending the wrong host in redirects to other host.
-  deleteHeader(init, 'host')
+  if (init.headers) {
+    init.headers = withoutHeaders(init.headers, remove)
+  }
 
-  return await fetchImpl(redirectUrl, init)
+  return await fetchImpl(redirectUrl.href, init)
 }
 
 function addCookiesToRequest (input: RequestInfo | URL, init: RequestInit, cookie: string): RequestInit {
@@ -197,9 +179,7 @@ function addCookiesToRequest (input: RequestInfo | URL, init: RequestInit, cooki
   const source = init.headers ?? (input as Request).headers
 
   if (source && typeof (source as Headers).append === 'function') {
-    // Use the wrapped fetch implementation's Headers constructor.
-    const HeadersImpl = source.constructor as typeof Headers
-    const headers = new HeadersImpl(source)
+    const headers = cloneHeaders(source as Headers)
     headers.append('cookie', cookie)
     init = { ...init, headers }
   } else if (Array.isArray(source)) {

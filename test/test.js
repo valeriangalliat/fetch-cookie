@@ -30,6 +30,30 @@ after('stop test server', () => {
   }
 })
 
+it('should only forward credentials on same-origin redirects', async () => {
+  const url = 'https://example.com/'
+  const pairs = [['Authorization', 'token'], ['Proxy-Authorization', 'proxy'], ['Cookie', 'foo=bar']]
+
+  for (const location of ['/get', 'http://example.com/', 'https://example.com:8443/', 'https://other.example.com/']) {
+    const fetch = fetchCookie(async (input, init) => {
+      if (input === url) {
+        return { url, status: 302, headers: new nodeFetch3.Headers({ location }) }
+      }
+
+      return { url: input, status: 200, headers: new nodeFetch3.Headers(init.headers) }
+    })
+
+    for (const headers of [pairs.slice(), Object.fromEntries(pairs), new Map(pairs), new nodeFetch3.Headers(pairs)]) {
+      const res = await fetch(url, { headers })
+      const original = new nodeFetch3.Headers(headers)
+      for (const [name, value] of pairs) {
+        assert.equal(res.headers.get(name), location === '/get' ? value : null)
+        assert.equal(original.get(name), value)
+      }
+    }
+  }
+})
+
 suite('node-fetch@3', nodeFetch3.default, nodeFetch3.Request)
 suite('node-fetch@2', nodeFetch2, nodeFetch2.Request)
 suite('undici', undici.fetch, undici.Request)
