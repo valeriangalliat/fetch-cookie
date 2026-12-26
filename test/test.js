@@ -4,14 +4,7 @@ import { assert } from 'chai'
 import fetchCookie from 'fetch-cookie'
 import * as nodeFetch3 from 'node-fetch'
 import nodeFetch2 from 'node-fetch-2'
-import * as undici from 'undici'
 import app from './test-server.js'
-
-// https://github.com/nodejs/undici/blob/eec867d01c920b005051d5686e39a4e008e7d6ea/docs/best-practices/writing-tests.md
-undici.setGlobalDispatcher(new undici.Agent({
-  keepAliveTimeout: 10, // milliseconds
-  keepAliveMaxTimeout: 10 // milliseconds
-}))
 
 const { CookieJar, Cookie } = fetchCookie.toughCookie
 let server
@@ -56,7 +49,7 @@ it('should only forward credentials on same-origin redirects', async () => {
 
 suite('node-fetch@3', nodeFetch3.default, nodeFetch3.Request)
 suite('node-fetch@2', nodeFetch2, nodeFetch2.Request)
-suite('undici', undici.fetch, undici.Request)
+suite('Node.js fetch', globalThis.fetch, globalThis.Request)
 
 function suite (name, fetchImpl, Request) {
   describe(name, () => {
