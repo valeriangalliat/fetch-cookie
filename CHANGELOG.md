@@ -7,8 +7,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 ## [Unreleased]
 
 ## [3.2.1] - 2026-12-26
-* Strip credential headers on cross-origin redirects.
-* Support reusing `Headers` across hosts without carrying over cookies from the jar.
+* Strip credential headers on cross-origin redirects. (Reported by [@bakayaroww](https://github.com/bakayaroww) and [@zebbern](https://github.com/zebbern))
+* Support reusing `Headers` across hosts without carrying over cookies from the jar. (Reported by [@zebbern](https://github.com/zebbern))
 
 ## [3.2.0] - 2025-12-15
 * Upgrade tough-cookie to 6.0.0. ([#89], [#90])
